@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quadrado — Arena de Batalha</title>
+<style>
+:root{--bg:#0b1020;--panel:#151d32;--line:#293653;--muted:#9eacc7;--red:#ff5268;--blue:#4ba3ff;--gold:#ffd166}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 50% 0,#1b2a4a 0,#0b1020 55%);color:#f4f7ff;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;min-height:100vh}
+main{max-width:1100px;margin:auto;padding:22px 16px 40px}
+header{text-align:center;margin-bottom:20px}
+h1{margin:0;font-size:clamp(28px,5vw,44px);letter-spacing:2px}
+h1 span{color:var(--gold)}
+header p{margin:7px 0 0;color:var(--muted)}
+.panel{background:rgba(21,29,50,.94);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 16px 40px #0003}
+.setup{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+.player{border:1px solid var(--line);border-radius:14px;padding:14px;background:#0f172a}
+.player.red{border-top:3px solid var(--red)}.player.blue{border-top:3px solid var(--blue)}
+.player h2{font-size:16px;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}
+.tag{font-size:11px;padding:4px 8px;border-radius:30px;background:#ffffff12;color:var(--muted)}
+.preview{width:100%;height:115px;border:1px dashed #52617f;border-radius:12px;display:grid;place-items:center;overflow:hidden;background:#0a1121;margin-bottom:10px;color:var(--muted);font-size:13px}
+.preview img{width:100%;height:100%;object-fit:cover;display:none}
+input[type=file]{width:100%;font-size:12px;color:var(--muted)}
+.name{width:100%;margin-top:9px;background:#0a1121;border:1px solid var(--line);border-radius:9px;padding:10px;color:white;font:inherit}
+.arena-wrap{padding:10px}
+.arena-top{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:7px 8px 13px}
+.status{font-size:13px;color:var(--muted)}
+#timer{font-variant-numeric:tabular-nums;font-weight:800;font-size:18px}
+canvas{display:block;width:100%;aspect-ratio:16/9;background:#101a31;border-radius:14px;border:1px solid #344365}
+.controls{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:14px}
+button{border:0;border-radius:11px;padding:12px 18px;font-weight:800;font-size:14px;cursor:pointer;transition:transform .15s,filter .15s}
+button:hover{filter:brightness(1.1);transform:translateY(-1px)}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.primary{background:linear-gradient(135deg,#ffcb63,#ff9f43);color:#241707}
+.secondary{background:#293653;color:#f4f7ff;border:1px solid #405174}
+.danger{background:#5b2637;color:#ffe8ed}
+.bars{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.bar-card{background:#0f172a;border:1px solid var(--line);padding:12px;border-radius:12px}
+.bar-label{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:8px}
+.track{height:12px;background:#29344c;border-radius:20px;overflow:hidden}
+.fill{height:100%;width:100%;transition:width .15s;border-radius:20px}
+.fill.red{background:linear-gradient(90deg,#ff3858,#ff8b72)}.fill.blue{background:linear-gradient(90deg,#2584ff,#72c5ff)}
+.log{margin-top:14px;background:#0f172a;border:1px solid var(--line);border-radius:12px;padding:12px;min-height:68px}
+.log strong{font-size:12px;color:var(--gold);letter-spacing:.6px}
+#message{font-size:13px;color:#dce5fa;margin-top:5px;min-height:20px}
+.note{color:var(--muted);font-size:12px;text-align:center;margin:14px 0 0}
+.arena-wrap.fs{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;border-radius:0;border:0;padding:12px;background:#0b1020;overflow:auto}
+.arena-wrap.fs canvas{aspect-ratio:auto;flex:1;min-height:0;width:100%;object-fit:contain;border-radius:0}
+.arena-wrap.fs .log,.arena-wrap.fs .note{display:none}
+.arena-wrap.fs .controls{margin-top:10px}
+.arena-wrap.fs .bars{margin-top:10px}
+body.fs-lock{overflow:hidden}
+@media(max-width:650px){main{padding:16px 10px 30px}.setup{gap:9px}.player{padding:10px}.preview{height:90px}.name{padding:8px;font-size:13px}.arena-top{padding-bottom:9px}.panel{padding:11px}.bars{gap:8px}.bar-card{padding:9px}.controls button{flex:1;min-width:110px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>QUADRADO <span>ARENA</span></h1>
+  <p>Escolha dois personagens e deixe a arena decidir quem vence.</p>
+</header>
+
+<section class="setup">
+  <div class="player red">
+    <h2><span>PERSONAGEM 1</span><span class="tag">VERMELHO</span></h2>
+    <div class="preview"><span id="placeholder1">Envie uma foto</span><img id="preview1" alt="Prévia do personagem 1"></div>
+    <input id="file1" type="file" accept="image/*">
+    <input id="name1" class="name" maxlength="18" value="Desafiante 1" aria-label="Nome do personagem 1">
+  </div>
+  <div class="player blue">
+    <h2><span>PERSONAGEM 2</span><span class="tag">AZUL</span></h2>
+    <div class="preview"><span id="placeholder2">Envie uma foto</span><img id="preview2" alt="Prévia do personagem 2"></div>
+    <input id="file2" type="file" accept="image/*">
+    <input id="name2" class="name" maxlength="18" value="Desafiante 2" aria-label="Nome do personagem 2">
+  </div>
+</section>
+
+<section class="panel arena-wrap">
+  <div class="arena-top"><span class="status" id="status">Pronto para a batalha</span><span id="timer">00:00</span></div>
+  <canvas id="arena" width="960" height="540" aria-label="Arena de batalha 2D"></canvas>
+  <div class="bars">
+    <div class="bar-card"><div class="bar-label"><span id="label1">Desafiante 1</span><span id="hp1">100 HP</span></div><div class="track"><div id="bar1" class="fill red"></div></div></div>
+    <div class="bar-card"><div class="bar-label"><span id="label2">Desafiante 2</span><span id="hp2">100 HP</span></div><div class="track"><div id="bar2" class="fill blue"></div></div></div>
+  </div>
+  <div class="controls">
+    <button class="primary" id="start">▶ INICIAR BATALHA</button>
+    <button class="secondary" id="pause" disabled>Ⅱ PAUSAR</button>
+    <button class="secondary" id="reset">↻ REINICIAR</button>
+    <button class="secondary" id="full">⛶ TELA CHEIA</button>
+  </div>
+  <div class="log"><strong>RELATÓRIO DA ARENA</strong><div id="message">Envie as fotos, ajuste os nomes e clique em “Iniciar batalha”.</div></div>
+  <p class="note">Combate automático • Cada luta dura pelo menos 40 segundos, com movimentos, ataques e decisões aleatórias.</p>
+</section>
+</main>
+<script>
+(() => {
+const canvas=document.getElementById('arena'),ctx=canvas.getContext('2d');
+const W=canvas.width,H=canvas.height,FLOOR=H-65;
+const $=id=>document.getElementById(id);
+let images=[null,null],fighters=[],running=false,paused=false,ended=false,raf=0,last=0,elapsed=0,logClock=0;
+let particles=[],projectiles=[],shake=0;
+const MIN_FIGHT=40,DAMAGE_SCALE=.3; // luta mínima de 40s; dano reduzido para durar mais
+const names=()=>[$('name1').value.trim()||'Desafiante 1',$('name2').value.trim()||'Desafiante 2'];
+function loadImage(input,index){
+ const file=input.files&&input.files[0];if(!file)return;
+ const reader=new FileReader();
+ reader.onerror=()=>setMessage('Não foi possível ler esse arquivo.');
+ reader.onload=()=>{
+  const url=reader.result,img=new Image();
+  img.onload=()=>{
+   images[index]=img;if(fighters[index])fighters[index].img=img;
+   const pv=$('preview'+(index+1));pv.src=url;pv.style.display='block';$('placeholder'+(index+1)).style.display='none';
+   setMessage('Foto do personagem '+(index+1)+' carregada.');draw();
+  };
+  img.onerror=()=>setMessage('Esse formato de foto não é aceito pelo navegador (HEIC, por exemplo). Use JPG ou PNG.');
+  img.src=url;
+ };
+ reader.readAsDataURL(file);
+}
+$('file1').addEventListener('change',e=>loadImage(e.target,0));
+$('file2').addEventListener('change',e=>loadImage(e.target,1));
+['name1','name2'].forEach((id,i)=>$(id).addEventListener('input',()=>{if(fighters[i]){fighters[i].name=names()[i];updateHUD();draw();}}));
+function setMessage(t){$('message').textContent=t}
+function createFighters(){
+ const n=names();
+ fighters=[
+  {x:235,y:FLOOR-76,vx:0,vy:0,hp:100,max:100,dir:1,color:'#ff5268',name:n[0],img:images[0],cool:0,stun:0,flash:0,ai:Math.random()*1.2,attackStyle:Math.random()},
+  {x:725,y:FLOOR-76,vx:0,vy:0,hp:100,max:100,dir:-1,color:'#4ba3ff',name:n[1],img:images[1],cool:0,stun:0,flash:0,ai:Math.random()*1.2,attackStyle:Math.random()}
+ ];
+ particles=[];projectiles=[];elapsed=0;shake=0;ended=false;updateHUD();
+}
+function updateHUD(){
+ fighters.forEach((f,i)=>{$('bar'+(i+1)).style.width=Math.max(0,f.hp)+'%';$('hp'+(i+1)).textContent=Math.ceil(f.hp)+' HP';$('label'+(i+1)).textContent=f.name;});
+ $('timer').textContent=formatTime(elapsed);
+}
+function formatTime(t){const s=Math.floor(t);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function start(){
+ if(running)return;
+ if(!fighters.length)createFighters();
+ if(ended)createFighters();
+ running=true;paused=false;$('status').textContent='BATALHA EM ANDAMENTO';$('start').disabled=true;$('pause').disabled=false;$('pause').textContent='Ⅱ PAUSAR';
+ last=performance.now();raf=requestAnimationFrame(loop);
+ setMessage('A batalha começou!');
+}
+function stop(){running=false;cancelAnimationFrame(raf);$('start').disabled=false;$('pause').disabled=true;$('status').textContent=ended?'BATALHA ENCERRADA':'Pronto para a batalha';}
+function pause(){if(!running)return;paused=!paused;if(paused){cancelAnimationFrame(raf);$('pause').textContent='▶ CONTINUAR';$('status').textContent='PAUSADO';}else{$('pause').textContent='Ⅱ PAUSAR';$('status').textContent='BATALHA EM ANDAMENTO';last=performance.now();raf=requestAnimationFrame(loop);}}
+function reset(){stop();paused=false;createFighters();$('start').disabled=false;$('pause').textContent='Ⅱ PAUSAR';$('status').textContent='Pronto para a batalha';setMessage('Arena reiniciada. Prepare-se para uma nova luta.');draw();}
+$('start').onclick=start;$('pause').onclick=pause;$('reset').onclick=reset;
+function loop(now){if(!running||paused)return;const dt=Math.min((now-last)/1000,.035);last=now;elapsed+=dt;update(dt);draw();updateHUD();if(!ended)raf=requestAnimationFrame(loop);}
+function update(dt){
+ const [a,b]=fighters;if(!a||!b)return;
+ for(let i=0;i<2;i++){
+  const f=fighters[i],enemy=fighters[1-i],dist=enemy.x-f.x;
+  f.dir=dist>=0?1:-1;f.cool=Math.max(0,f.cool-dt);f.stun=Math.max(0,f.stun-dt);f.flash=Math.max(0,f.flash-dt);f.ai-=dt;
+  if(f.stun<=0){
+   if(f.ai<=0){f.ai=.28+Math.random()*.65;f.decision=Math.random();}
+   const d=Math.abs(dist);
+   // A IA alterna entre avançar, recuar, saltar e procurar distância de ataque.
+   let desired=0;
+   if(d>205)desired=f.dir*(.55+Math.random()*.4);
+   else if(d<105)desired=-f.dir*(Math.random()<.35?.65:.12);
+   else desired=(Math.random()-.5)*.9;
+   if(f.decision<.76)f.vx+=desired*780*dt;
+   else f.vx*=.94;
+   if(Math.random()<dt*(d<210?1.05:.25)&&f.y>=FLOOR-77)f.vy=-510-Math.random()*90;
+   if(f.cool<=0&&d<300&&Math.random()<dt*(d<145?2.5:1.25))attack(f,enemy);
+  }else{f.vx*=.9;}
+  f.vx=Math.max(-245,Math.min(245,f.vx));f.x+=f.vx*dt;f.vy+=1250*dt;f.y+=f.vy*dt;
+  if(f.y>FLOOR-76){f.y=FLOOR-76;f.vy=0;}
+  f.x=Math.max(48,Math.min(W-48,f.x));
+ }
+ for(let i=projectiles.length-1;i>=0;i--){
+  const p=projectiles[i];p.x+=p.vx*dt;p.life-=dt;
+  const target=fighters[p.owner===0?1:0];
+  if(Math.abs(p.x-target.x)<38&&Math.abs((FLOOR-43)- (target.y+35))<65){
+   hit(target,p.damage,p.owner===0?fighters[0]:fighters[1]);projectiles.splice(i,1);continue;
+  }
+  if(p.life<=0||p.x<0||p.x>W)projectiles.splice(i,1);
+ }
+ particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt;p.life-=dt;});particles=particles.filter(p=>p.life>0);
+ if(shake>0)shake=Math.max(0,shake-dt*20);
+ if(a.hp<=0||b.hp<=0)finish(a.hp>b.hp?a:b);
+}
+function attack(f,e){
+ const index=fighters.indexOf(f),d=Math.abs(e.x-f.x),special=Math.random()<.22;
+ f.cool=special?1.15:.55+Math.random()*.3;
+ if(special&&d>115){
+  projectiles.push({x:f.x+f.dir*35,vx:f.dir*480,owner:index,damage:12+Math.random()*9,life:1.1});
+  burst(f.x+f.dir*28,f.y+32,f.color,8);
+ }else{
+  const damage=(special?17:7)+Math.random()*(special?8:7);
+  if(d<145){hit(e,damage,f);}
+  else{f.vx+=f.dir*130;}
+ }
+}
+function hit(target,damage,attacker){
+ target.hp=Math.max(elapsed<MIN_FIGHT?1:0,target.hp-damage*DAMAGE_SCALE);target.stun=.13+Math.random()*.15;target.flash=.16;target.vx+=attacker.dir*210;shake=5;
+ burst(target.x,target.y+34,'#ffd166',13);
+}
+function burst(x,y,color,count){for(let i=0;i<count;i++){const a=Math.random()*Math.PI*2,s=60+Math.random()*250;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-70,life:.25+Math.random()*.4,color,r:2+Math.random()*4});}}
+function finish(winner){
+ ended=true;stop();$('status').textContent='VITÓRIA DE '+winner.name.toUpperCase();setMessage('🏆 '+winner.name+' venceu a batalha! Tempo de combate: '+formatTime(elapsed)+'. Clique em “Reiniciar” para uma revanche.');
+}
+function draw(){
+ ctx.save();if(shake>0)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+ const grd=ctx.createLinearGradient(0,0,0,H);grd.addColorStop(0,'#142341');grd.addColorStop(1,'#0a1122');ctx.fillStyle=grd;ctx.fillRect(0,0,W,H);
+ // Luzes e estrelas de fundo
+ for(let i=0;i<42;i++){const x=(i*173)%W,y=(i*79)%330;ctx.fillStyle='rgba(180,205,255,.22)';ctx.fillRect(x,y,2,2);}
+ // Arena
+ ctx.fillStyle='#182642';ctx.fillRect(24,FLOOR,W-48,65);
+ ctx.fillStyle='#263b60';ctx.fillRect(24,FLOOR,W-48,7);
+ ctx.strokeStyle='rgba(105,145,210,.17)';ctx.lineWidth=1;
+ for(let x=40;x<W-30;x+=48){ctx.beginPath();ctx.moveTo(x,FLOOR+8);ctx.lineTo(x,FLOOR+65);ctx.stroke();}
+ ctx.fillStyle='rgba(255,255,255,.06)';ctx.fillRect(W/2-2,80,4,FLOOR-80);
+ // Projéteis
+ projectiles.forEach(p=>{ctx.shadowBlur=18;ctx.shadowColor='#ffd166';ctx.fillStyle='#ffd166';ctx.beginPath();ctx.arc(p.x,FLOOR-42,11,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;});
+ fighters.forEach(f=>drawFighter(f));
+ particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life/.65);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;});
+ if(ended){ctx.fillStyle='rgba(4,8,18,.62)';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.font='900 52px system-ui';ctx.fillStyle='#ffd166';ctx.shadowBlur=20;ctx.shadowColor='#ffd166';ctx.fillText('VITÓRIA!',W/2,H/2-8);ctx.shadowBlur=0;ctx.font='bold 25px system-ui';ctx.fillStyle='#fff';ctx.fillText((fighters.find(f=>f.hp>0)||fighters[0]).name,W/2,H/2+34);}
+ ctx.restore();
+}
+function drawFighter(f){
+ const size=76,x=f.x-size/2,y=f.y;
+ ctx.save();ctx.shadowBlur=18;ctx.shadowColor=f.color;ctx.fillStyle=f.color;
+ roundRect(ctx,x,y,size,size,13);ctx.fill();ctx.shadowBlur=0;
+ // Imagem dentro do corpo quadrado
+ if(f.img){ctx.save();roundRect(ctx,x+5,y+5,size-10,size-10,9);ctx.clip();const iw=f.img.naturalWidth||f.img.width,ih=f.img.naturalHeight||f.img.height,m=Math.min(iw,ih);ctx.drawImage(f.img,(iw-m)/2,(ih-m)/2,m,m,x+5,y+5,size-10,size-10);ctx.restore();}
+ else{
+  ctx.fillStyle='rgba(255,255,255,.18)';roundRect(ctx,x+5,y+5,size-10,size-10,9);ctx.fill();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x+26,y+30,5,0,Math.PI*2);ctx.arc(x+51,y+30,5,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.beginPath();ctx.arc(x+38,y+44,11,.15,Math.PI-.15);ctx.stroke();
+ }
+ if(f.flash>0){ctx.fillStyle='rgba(255,255,255,.7)';roundRect(ctx,x,y,size,size,13);ctx.fill();}
+ // Contorno
+ ctx.strokeStyle='#ffffff';ctx.lineWidth=3;roundRect(ctx,x,y,size,size,13);ctx.stroke();
+ // Nome
+ ctx.textAlign='center';ctx.font='bold 16px system-ui';ctx.fillStyle='#fff';ctx.shadowColor='#000';ctx.shadowBlur=5;ctx.fillText(f.name,x+size/2,y-12);ctx.shadowBlur=0;
+ // Sombra
+ ctx.globalAlpha=.25;ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(f.x,FLOOR+4,43,9,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+ ctx.restore();
+}
+function roundRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
+const arenaBox=document.querySelector('.arena-wrap'),fullBtn=$('full');
+function setFs(on){arenaBox.classList.toggle('fs',on);document.body.classList.toggle('fs-lock',on);fullBtn.textContent=on?'✕ SAIR DA TELA CHEIA':'⛶ TELA CHEIA';draw();}
+fullBtn.onclick=()=>{
+ const isFs=arenaBox.classList.contains('fs');
+ if(!isFs){
+  setFs(true);
+  const req=arenaBox.requestFullscreen||arenaBox.webkitRequestFullscreen;
+  if(req){try{const r=req.call(arenaBox);if(r&&r.catch)r.catch(()=>{});}catch(e){}}
+ }else{
+  const ex=document.exitFullscreen||document.webkitExitFullscreen;
+  if(ex&&(document.fullscreenElement||document.webkitFullscreenElement)){try{ex.call(document);}catch(e){}}
+  setFs(false);
+ }
+};
+function onFsChange(){if(!document.fullscreenElement&&!document.webkitFullscreenElement&&arenaBox.classList.contains('fs'))setFs(false);}
+document.addEventListener('fullscreenchange',onFsChange);
+document.addEventListener('webkitfullscreenchange',onFsChange);
+createFighters();draw();
+})();
+</script>
+</body>
+</html>
